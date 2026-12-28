@@ -3,6 +3,7 @@ import type { ModelMessage } from "ai";
 import { z } from "zod";
 import { runAgent } from "./agent.ts";
 import { db } from "./db.ts";
+import { DEMO_USER_IDS, DEMO_USERS } from "./demo-users.ts";
 import { redact } from "./redact.ts";
 import { newSession, type Session } from "./tools.ts";
 
@@ -13,6 +14,8 @@ export const MAX_MESSAGES_PER_HOUR = 40; // per visitor, protects the free AI qu
 const Body = z.object({
   message: z.string().trim().min(1).max(MAX_MESSAGE),
   conversationId: z.uuid().optional(),
+  // Picks a sample account. The browser can never send an email of its own.
+  demoUser: z.enum(DEMO_USER_IDS).optional(),
 });
 
 type SavedSession = Omit<Session, "verified"> & { verified: [string, string][] };
@@ -44,8 +47,11 @@ export async function handleChat(input: unknown, clientHash: string, agent = run
 
   let id = parsed.data.conversationId;
   if (!id) {
+    // Who the customer is gets fixed when the chat starts, and never changes.
+    const fresh = newSession();
+    if (parsed.data.demoUser) fresh.customer = DEMO_USERS[parsed.data.demoUser];
     const [row] = await sql<{ id: string }[]>`
-      insert into conversations (session) values (${json(save(newSession()))}) returning id`;
+      insert into conversations (session) values (${json(save(fresh))}) returning id`;
     id = row.id;
   }
 
@@ -70,7 +76,9 @@ export async function handleChat(input: unknown, clientHash: string, agent = run
     const asked: ModelMessage[] = [...messages, { role: "user", content: message }];
     const reply = await agent(asked, session);
     messages = [...asked, ...reply.newMessages];
-    return { status: 200, body: { conversationId: id, reply: reply.text } };
+    // The chat shows plain text, so drop bold markers if the model adds them anyway.
+    const text = reply.text.replaceAll("**", "");
+    return { status: 200, body: { conversationId: id, reply: text } };
   } catch (error) {
     console.error(error);
     return fail(503, "The assistant is busy right now. Please try again shortly.");

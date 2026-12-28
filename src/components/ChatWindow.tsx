@@ -1,5 +1,6 @@
 "use client";
 
+import { DEMO_USER_IDS, DEMO_USERS, type DemoUserId } from "@/lib/demo-users";
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type Line = { from: "you" | "bot" | "error"; text: string };
@@ -17,6 +18,7 @@ export function ChatWindow() {
   const [lines, setLines] = useState<Line[]>([GREETING]);
   const [text, setText] = useState("");
   const [waiting, setWaiting] = useState(false);
+  const [user, setUser] = useState<DemoUserId | "">("");
   const conversationId = useRef<string | undefined>(undefined);
   const end = useRef<HTMLDivElement>(null);
 
@@ -26,6 +28,17 @@ export function ChatWindow() {
   }, [lines, waiting]);
 
   const add = (line: Line) => setLines((old) => [...old, line]);
+
+  // A different person means a new chat, so nothing carries over.
+  function signIn(next: DemoUserId | "") {
+    setUser(next);
+    conversationId.current = undefined;
+    setLines(
+      next
+        ? [{ from: "bot", text: `Hi ${DEMO_USERS[next].name.split(" ")[0]}! Ask me about your orders.` }]
+        : [GREETING],
+    );
+  }
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -38,7 +51,11 @@ export function ChatWindow() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, conversationId: conversationId.current }),
+        body: JSON.stringify({
+          message,
+          conversationId: conversationId.current,
+          demoUser: user || undefined,
+        }),
       });
       const data = await response.json();
       if (!response.ok) return add({ from: "error", text: data.error });
@@ -62,6 +79,21 @@ export function ChatWindow() {
       <header className="bg-gradient-to-r from-indigo-900 to-violet-700 px-4 py-3 font-semibold text-white">
         VoltHaven support
       </header>
+      <label className="flex items-center gap-2 border-b border-violet-200 bg-white px-3 py-2 text-xs text-slate-600">
+        Demo sign-in
+        <select
+          value={user}
+          disabled={!ready || waiting}
+          onChange={(e) => signIn(e.target.value as DemoUserId | "")}
+          className="rounded-md border border-violet-200 bg-white px-2 py-1 text-slate-900"
+        >
+          <option value="">Guest</option>
+          {DEMO_USER_IDS.map((id) => (
+            <option key={id} value={id}>{DEMO_USERS[id].name}</option>
+          ))}
+        </select>
+        <span className="ml-auto">Sample data, no password</span>
+      </label>
       <div role="log" aria-live="polite" className="flex flex-1 flex-col gap-2 overflow-y-auto p-3 text-sm">
         {lines.map((line, i) => (
           <p key={i} className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${style[line.from]}`}>

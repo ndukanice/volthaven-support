@@ -53,6 +53,18 @@ export async function findOrder(orderNumber: string, email: string) {
   };
 }
 
+export const listOrders = (email: string) => db()<
+  { orderNumber: string; status: string; items: string }[]
+>`
+  select o.order_number as "orderNumber", o.status,
+         string_agg(p.name, ', ' order by p.name) as items
+  from orders o
+  join customers c on c.id = o.customer_id
+  join order_items i on i.order_id = o.id
+  join products p on p.sku = i.sku
+  where c.email = ${email}
+  group by o.id order by o.placed_at desc`;
+
 export async function insertTicket(ticket: {
   orderNumber?: string;
   email: string;
