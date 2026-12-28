@@ -14,6 +14,7 @@ export type Session = {
   failedLookups: number;
   ticketsCreated: number;
   handedOff: boolean;
+  conversationId?: string; // set for web chats
   verified: Map<string, string>; // order number -> email that matched it
 };
 
@@ -92,7 +93,7 @@ export function createTools(session: Session) {
       inputSchema: z.object({ reason: z.string().min(5).max(300), email: email.optional() }),
       execute: async (input) => {
         if (!session.handedOff) {
-          await insertHandoff(redact(input.reason), input.email);
+          await insertHandoff(redact(input.reason), input.email, session.conversationId);
           session.handedOff = true;
         }
         return { handedOff: true };

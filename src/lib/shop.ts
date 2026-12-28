@@ -67,7 +67,7 @@ export async function insertTicket(ticket: {
   return `TKT-${row.id}`;
 }
 
-export async function insertHandoff(reason: string, email?: string) {
-  await db()`insert into handoffs (reason, customer_email)
-             values (${reason}, ${email ?? null})`;
+export async function insertHandoff(reason: string, email?: string, conversationId?: string) {
+  await db()`insert into handoffs (reason, customer_email, conversation_id)
+             values (${reason}, ${email ?? null}, ${conversationId ?? null})`;
 }

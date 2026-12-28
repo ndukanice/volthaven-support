@@ -17,7 +17,7 @@
   button.setAttribute("aria-expanded", "false");
   button.style.cssText =
     "position:fixed;right:16px;bottom:16px;padding:14px 20px;border:0;border-radius:999px;" +
-    "background:#047857;color:#fff;font:600 15px sans-serif;cursor:pointer;z-index:2147483647";
+    "background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;box-shadow:0 6px 20px rgba(124,58,237,.45);font:600 15px sans-serif;cursor:pointer;z-index:2147483647";
 
   button.onclick = function () {
     var open = frame.style.display === "none";

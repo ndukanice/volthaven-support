@@ -9,13 +9,14 @@
     "lint": "eslint",
     "db:start": "docker compose up -d --wait",
     "db:stop": "docker compose stop",
-    "db:reset": "node --env-file=.env.local scripts/db-reset.ts",
-    "test:db": "node --env-file=.env.local node_modules/vitest/vitest.mjs run tests",
+    "db:reset": "node --env-file-if-exists=.env.local scripts/db-reset.ts",
+    "test:db": "node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run tests",
     "test": "vitest run src",
-    "eval": "node --env-file=.env.local node_modules/vitest/vitest.mjs run evals --no-file-parallelism --test-timeout=120000",
-    "ingest": "node --env-file=.env.local scripts/ingest.ts",
-    "ask": "node --env-file=.env.local scripts/ask.ts",
-    "chat": "node --env-file=.env.local scripts/chat.ts"
+    "eval": "node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run evals --no-file-parallelism --test-timeout=120000",
+    "ingest": "node --env-file-if-exists=.env.local scripts/ingest.ts",
+    "ask": "node --env-file-if-exists=.env.local scripts/ask.ts",
+    "chat": "node --env-file-if-exists=.env.local scripts/chat.ts",
+    "test:e2e": "node --env-file-if-exists=.env.local node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.149",
@@ -27,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.5",
     "@types/react": "^19",

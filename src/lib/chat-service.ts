@@ -3,6 +3,7 @@ import type { ModelMessage } from "ai";
 import { z } from "zod";
 import { runAgent } from "./agent.ts";
 import { db } from "./db.ts";
+import { redact } from "./redact.ts";
 import { newSession, type Session } from "./tools.ts";
 
 export const MAX_MESSAGE = 500;
@@ -33,7 +34,7 @@ async function countLastHour(clientHash: string, kind: "message" | "failed_looku
 export async function handleChat(input: unknown, clientHash: string, agent = runAgent) {
   const parsed = Body.safeParse(input);
   if (!parsed.success) return fail(400, `Send a message of 1 to ${MAX_MESSAGE} characters.`);
-  const { message } = parsed.data;
+  const message = redact(parsed.data.message); // never keep card numbers
   const sql = db();
 
   await sql`insert into chat_events (client_hash, kind) values (${clientHash}, 'message')`;
@@ -56,6 +57,7 @@ export async function handleChat(input: unknown, clientHash: string, agent = run
   if (!chat) return fail(409, "Please wait for the last reply, or start a new chat.");
 
   const session = load(chat.session);
+  session.conversationId = id;
   // Counted per visitor, so starting a new chat does not reset the lock.
   const failedBefore = await countLastHour(clientHash, "failed_lookup");
   session.failedLookups = failedBefore;

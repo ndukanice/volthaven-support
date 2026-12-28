@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+env:
+  DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55432/shop
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shop
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shop"
+          --health-interval 2s --health-retries 30
+    env:
+      # Throwaway values for a throwaway database
+      ADMIN_PASSWORD: ci-admin-password
+      VIEWER_PASSWORD: ci-viewer-password
+      SESSION_SECRET: ci-only-secret-that-is-at-least-32-characters
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - name: Unit tests
+        run: npm test
+      - name: Create the database
+        run: npm run db:reset
+      - name: Database tests
+        run: npm run test:db
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results
+
+  # The evals call Gemini, so they cost quota and need your key as a secret.
+  # They run on master only, and are skipped until the secret is added.
+  evals:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shop
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shop"
+          --health-interval 2s --health-retries 30
+    env:
+      GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+    steps:
+      - name: Check for the API key
+        if: env.GOOGLE_GENERATIVE_AI_API_KEY == ''
+        run: echo "::warning::Evals skipped. Add the GOOGLE_GENERATIVE_AI_API_KEY secret."
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        if: env.GOOGLE_GENERATIVE_AI_API_KEY != ''
+      - run: npm run db:reset && npm run ingest && npm run eval
+        if: env.GOOGLE_GENERATIVE_AI_API_KEY != ''

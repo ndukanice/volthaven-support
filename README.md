@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VoltHaven support agent
 
-## Getting Started
+An AI customer support agent for a **fictional** Lagos gadget shop. It answers
+from the shop's FAQ, checks orders, opens tickets and hands chats to a person.
 
-First, run the development server:
+## Features
+- **Retrieval (RAG):** Gemini embeddings and pgvector search over the FAQ
+- **Tool use:** FAQ search, order lookup, ticket creation, human handoff
+- **Guardrails enforced in code:** order number and email must both match, lookups
+  lock after three failures, ticket and message limits, card numbers removed
+- **Embeddable widget:** one `<script src=".../widget.js">` line
+- **Admin dashboard:** admin and viewer roles, FAQ editor, chat logs, queue
+- **Testing:** unit, database and browser tests in CI, plus evals of the model
 
-```bash
+Built with Next.js, TypeScript, Tailwind, the Vercel AI SDK and Postgres.
+
+## How a message is handled
+1. The browser sends the new message and a chat ID. History stays on the server.
+2. The agent ([src/lib/agent.ts](src/lib/agent.ts)) lets the model choose a tool.
+3. The code in [src/lib/tools.ts](src/lib/tools.ts) decides what is allowed.
+4. The reply and new history are saved.
+
+## Run it locally
+Needs Node 24, Docker and a free [Gemini key](https://aistudio.google.com/apikey).
+
+```sh
+npm install
+cp .env.example .env.local   # then fill it in
+npm run db:start
+npm run db:reset
+npm run ingest
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Shop: http://localhost:3000. Dashboard: http://localhost:3000/admin.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tests
+| Command | What it checks | Needs |
+| --- | --- | --- |
+| `npm test` | Pure functions | nothing |
+| `npm run test:db` | Guardrails, chat and admin rules | database |
+| `npm run test:e2e` | Widget and dashboard in a browser | database |
+| `npm run eval` | The model's behaviour and FAQ search | database, key |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Limits
+It is a demo. Customers and orders are invented, and order lookup by number and
+email is weaker than a real sign-in.
 
-## Learn More
+## Put it online
+1. Create a [Neon](https://neon.com) project and copy its pooled connection string.
+2. Copy `.env.local` to `.env.cloud` and put that string in `DATABASE_URL`.
+3. Create the tables and load the FAQ:
+   ```sh
+   node --env-file=.env.cloud scripts/db-reset.ts --allow-remote
+   node --env-file=.env.cloud scripts/ingest.ts
+   ```
+4. Import the repository into Vercel and add `DATABASE_URL`,
+   `GOOGLE_GENERATIVE_AI_API_KEY`, `ADMIN_PASSWORD`, `VIEWER_PASSWORD` and
+   `SESSION_SECRET`. Use new passwords and a new secret, not your local ones.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The reset command **erases** the database. Run it only for first setup.
