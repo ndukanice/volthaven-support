@@ -4,7 +4,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { redact } from "./redact.ts";
 import { isRelevant, searchFaq } from "./search.ts";
-import { findOrder, insertHandoff, insertTicket } from "./shop.ts";
+import { findOrder, insertHandoff, insertTicket, listOrders } from "./shop.ts";
 
 export const MAX_FAILED_LOOKUPS = 3;
 export const MAX_TICKETS = 2;
@@ -15,6 +15,7 @@ export type Session = {
   ticketsCreated: number;
   handedOff: boolean;
   conversationId?: string; // set for web chats
+  customer?: { name: string; email: string }; // set by the server after sign-in
   verified: Map<string, string>; // order number -> email that matched it
 };
 
@@ -34,7 +35,20 @@ const orderNumber = z
 const email = z.string().trim().toLowerCase().pipe(z.email());
 
 export function createTools(session: Session) {
+  // Guests must give an email. Signed-in customers never need to.
+  const emailInput = session.customer ? email.optional() : (email as z.ZodType<string | undefined>);
+
   return {
+    listMyOrders: tool({
+      description: "List the signed-in customer's orders. Use when they don't give an order number.",
+      inputSchema: z.object({}),
+      // Takes no input on purpose: there is nothing for anyone to tamper with.
+      execute: async () =>
+        session.customer
+          ? { signedIn: true, orders: await listOrders(session.customer.email) }
+          : { signedIn: false },
+    }),
+
     searchFaq: tool({
       description: "Search VoltHaven's policies and FAQ. Use for any question about the shop.",
       inputSchema: z.object({ question: z.string().max(500) }),
@@ -49,19 +63,24 @@ export function createTools(session: Session) {
     }),
 
     lookupOrder: tool({
-      description: "Get an order. Only call it once the customer has given BOTH values.",
-      inputSchema: z.object({ orderNumber, email }),
+      description: session.customer
+        ? "Get one of the signed-in customer's orders by number."
+        : "Get an order. Only call it once the customer has given BOTH values.",
+      inputSchema: z.object({ orderNumber, email: emailInput }),
       execute: async (input) => {
         // Guardrail: stops someone guessing order numbers and emails.
         if (session.failedLookups >= MAX_FAILED_LOOKUPS) {
           return { found: false, locked: true };
         }
-        const order = await findOrder(input.orderNumber, input.email);
+        // Guardrail: a signed-in customer's email always wins over anything typed.
+        const who = session.customer?.email ?? input.email;
+        if (!who) return { found: false, needEmail: true };
+        const order = await findOrder(input.orderNumber, who);
         if (!order) {
           session.failedLookups++;
           return { found: false, locked: false };
         }
-        session.verified.set(input.orderNumber, input.email);
+        session.verified.set(input.orderNumber, who);
         return { found: true, order };
       },
     }),
@@ -71,18 +90,20 @@ export function createTools(session: Session) {
       inputSchema: z.object({
         category: z.enum(["delivery", "payment", "return", "warranty", "other"]),
         summary: z.string().min(10).max(500),
-        email,
+        email: emailInput,
         orderNumber: orderNumber.optional(),
       }),
       execute: async (input) => {
         if (session.ticketsCreated >= MAX_TICKETS) {
           return { created: false, reason: "ticket limit reached for this chat" };
         }
+        const who = session.customer?.email ?? input.email;
+        if (!who) return { created: false, reason: "ask for their email first" };
         // Guardrail: a ticket can only be attached to an order proven to be theirs.
-        if (input.orderNumber && session.verified.get(input.orderNumber) !== input.email) {
+        if (input.orderNumber && session.verified.get(input.orderNumber) !== who) {
           return { created: false, reason: "look up the order with this email first" };
         }
-        const reference = await insertTicket({ ...input, summary: redact(input.summary) });
+        const reference = await insertTicket({ ...input, email: who, summary: redact(input.summary) });
         session.ticketsCreated++;
         return { created: true, reference };
       },
@@ -93,7 +114,8 @@ export function createTools(session: Session) {
       inputSchema: z.object({ reason: z.string().min(5).max(300), email: email.optional() }),
       execute: async (input) => {
         if (!session.handedOff) {
-          await insertHandoff(redact(input.reason), input.email, session.conversationId);
+          const who = session.customer?.email ?? input.email;
+          await insertHandoff(redact(input.reason), who, session.conversationId);
           session.handedOff = true;
         }
         return { handedOff: true };

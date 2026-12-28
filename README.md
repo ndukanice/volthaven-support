@@ -4,6 +4,8 @@ An AI customer support agent for a **fictional** Lagos gadget shop. It answers
 from the shop's FAQ, checks orders, opens tickets and hands chats to a person.
 
 ## Features
+- **Demo sign-in:** pick a sample customer; the server fixes who you are for the
+  chat (for show only, there is no password)
 - **Retrieval (RAG):** Gemini embeddings and pgvector search over the FAQ
 - **Tool use:** FAQ search, order lookup, ticket creation, human handoff
 - **Guardrails enforced in code:** order number and email must both match, lookups

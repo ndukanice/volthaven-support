@@ -70,6 +70,23 @@ describe("handleChat", () => {
     expect(seen).toBe(1);
   });
 
+  it("fixes who is signed in when the chat starts", async () => {
+    const who = visitor();
+    const seen: (string | undefined)[] = [];
+    const spy: typeof runAgent = async (messages, session) => {
+      seen.push(session.customer?.email);
+      return echo(messages, session);
+    };
+    const { conversationId } = await send(who, { message: "a", demoUser: "ada" }, spy);
+    await send(who, { message: "b", conversationId, demoUser: "tunde" }, spy);
+    expect(seen).toEqual(["ada.okafor@example.com", "ada.okafor@example.com"]);
+  });
+
+  it("only accepts the sample accounts", async () => {
+    const result = await send(visitor(), { message: "hi", demoUser: "zainab.musa@example.com" });
+    expect(result.status).toBe(400);
+  });
+
   it("stays usable after the AI fails", async () => {
     const who = visitor();
     const { conversationId } = await send(who, { message: "hello" });

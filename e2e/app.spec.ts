@@ -63,3 +63,19 @@ test("a viewer can look but not edit", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^FAQ/ })).toBeVisible();
   await expect(page.getByText("Add a question")).toHaveCount(0);
 });
+
+test("choosing a demo account is sent with the message", async ({ page }) => {
+  let sent: { demoUser?: string } = {};
+  await page.route("**/api/chat", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({
+      json: { conversationId: "00000000-0000-4000-8000-000000000000", reply: "Here are your orders." },
+    });
+  });
+  await page.goto("/widget");
+  await page.getByLabel("Demo sign-in").selectOption("ada");
+  await page.getByLabel("Your message").fill("Where is my order?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("log")).toContainText("Here are your orders.");
+  expect(sent.demoUser).toBe("ada");
+});

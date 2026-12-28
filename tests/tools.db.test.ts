@@ -43,6 +43,30 @@ describe("lookupOrder", () => {
   });
 });
 
+describe("signed-in customer", () => {
+  const asAda = () => {
+    const session = newSession();
+    session.customer = { name: "Ada Okafor", email: "ada.okafor@example.com" };
+    return session;
+  };
+
+  it("needs no email, and lists only their own orders", async () => {
+    expect((await run(asAda(), "lookupOrder", { orderNumber: "VH-1002" })).found).toBe(true);
+    const { orders } = await run(asAda(), "listMyOrders", {});
+    expect(orders.map((o: { orderNumber: string }) => o.orderNumber).sort()).toEqual(["VH-1001", "VH-1002"]);
+  });
+
+  it("cannot see another customer's order, even with their email", async () => {
+    const theirs = { orderNumber: "VH-1003", email: "tunde.bakare@example.com" };
+    expect((await run(asAda(), "lookupOrder", theirs)).found).toBe(false);
+  });
+
+  it("is not offered anything when signed out", async () => {
+    expect(await run(newSession(), "listMyOrders", {})).toEqual({ signedIn: false });
+    expect((await run(newSession(), "lookupOrder", { orderNumber: "VH-1002" })).needEmail).toBe(true);
+  });
+});
+
 describe("createTicket", () => {
   it("refuses an order that has not been verified", async () => {
     expect((await run(newSession(), "createTicket", ticket)).created).toBe(false);
