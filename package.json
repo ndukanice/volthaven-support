@@ -6,21 +6,38 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:start": "docker compose up -d --wait",
+    "db:stop": "docker compose stop",
+    "db:reset": "node --env-file-if-exists=.env.local scripts/db-reset.ts",
+    "test:db": "node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run tests",
+    "test": "vitest run src",
+    "eval": "node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run evals --no-file-parallelism --test-timeout=120000",
+    "ingest": "node --env-file-if-exists=.env.local scripts/ingest.ts",
+    "ask": "node --env-file-if-exists=.env.local scripts/ask.ts",
+    "chat": "node --env-file-if-exists=.env.local scripts/chat.ts",
+    "test:e2e": "node --env-file-if-exists=.env.local node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.149",
+    "ai": "^7.1.20",
     "next": "16.5.3",
+    "postgres": "^4.3.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
-  }
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
 }
